@@ -1,0 +1,30 @@
+# Child Application (an "app-of-apps" leaf).
+#
+# This is the first workload wired into the homelab and doubles as a smoke test
+# for the whole GitOps loop: the root app watches apps/, finds this Application,
+# and ArgoCD then syncs the k8s-podinfo repo's manifests into the cluster —
+# proving that a push to Git deploys, with no manual kubectl step.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: k8s-podinfo
+  namespace: argocd
+  # Keep the app around (and let ArgoCD clean up its resources) if this
+  # Application manifest is ever removed from the repo.
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/paulc-dev/k8s-podinfo.git
+    targetRevision: main
+    path: k8s
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: podinfo
+  syncPolicy:
+    automated:
+      prune: true      # delete resources that are removed from Git
+      selfHeal: true   # revert manual drift back to the Git-declared state
+    syncOptions:
+      - CreateNamespace=true
